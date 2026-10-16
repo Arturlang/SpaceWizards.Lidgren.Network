@@ -427,7 +427,12 @@ namespace Lidgren.Network
 			if (m_socket == null)
 				return;
 
-			if (!m_socket.Poll(1000, SelectMode.SelectRead)) // wait up to 1 ms for data to arrive
+			// Arriving data ends the wait at once whatever the timeout, so the timeout only paces heartbeats. A peer
+			// with no connections, handshakes or queued sends has nothing for them to do, and waking every
+			// millisecond anyway cost about a percent of a core per idle socket.
+			var idle = m_connections.Count == 0 && m_handshakes.Count == 0 &&
+			           m_unsentUnconnectedMessages.Count == 0 && m_delayedPackets.Count == 0;
+			if (!m_socket.Poll(idle ? 10_000 : 1000, SelectMode.SelectRead))
 				return;
 
 			//if (m_socket == null || m_socket.Available < 1)
