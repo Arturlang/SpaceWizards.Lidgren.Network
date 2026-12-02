@@ -70,6 +70,7 @@ namespace Lidgren.Network
 		internal float m_connectionTimeout;
 		internal bool m_enableUPnP;
 		internal bool m_autoFlushSendQueue;
+		internal double m_autoFlushDelay;
 		private NetUnreliableSizeBehaviour m_unreliableSizeBehaviour;
 		internal bool m_suppressUnreliableUnorderedAcks;
 		private bool m_sendConnectionRejectionReasons;
@@ -398,6 +399,18 @@ namespace Lidgren.Network
 		{
 			get { return m_autoFlushSendQueue; }
 			set { m_autoFlushSendQueue = value; }
+		}
+
+		/// <summary>
+		/// With AutoFlushSendQueue: seconds that queued messages can wait for more before they go on the wire (0: the
+		/// next heartbeat, at most 1 ms). An application that sends in bursts (a game tick) sets a few ms and calls
+		/// NetPeer.FlushSendQueue() at the end of each burst: the burst goes out at once in full packets, and
+		/// a message sent at another time waits this long at most.
+		/// </summary>
+		public double AutoFlushDelay
+		{
+			get { return m_autoFlushDelay; }
+			set { m_autoFlushDelay = value; }
 		}
 
 		/// <summary>

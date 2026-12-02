@@ -46,6 +46,8 @@ namespace Lidgren.Network
 		internal readonly NetPeerStatistics m_statistics;
 		internal long m_uniqueIdentifier;
 		internal bool m_executeFlushSendQueue;
+		private volatile bool m_flushRequested; // FlushSendQueue() was called
+		private double m_flushPendingSince; // with AutoFlushDelay: when the oldest unsent message was seen, 0 if none
 
 		private AutoResetEvent? m_messageReceivedEvent;
 		private List<(SynchronizationContext, SendOrPostCallback)>? m_receiveCallbacks;
@@ -365,10 +367,24 @@ namespace Lidgren.Network
 				SendDelayedPackets();
 
 				// update m_executeFlushSendQueue
-				if (m_configuration.m_autoFlushSendQueue && m_needFlushSendQueue == true)
+				if (m_flushRequested)
 				{
+					m_flushRequested = false;
 					m_executeFlushSendQueue = true;
-					m_needFlushSendQueue = false; // a race condition to this variable will simply result in a single superfluous call to FlushSendQueue()
+					m_needFlushSendQueue = false;
+					m_flushPendingSince = 0;
+				}
+				else if (m_configuration.m_autoFlushSendQueue && m_needFlushSendQueue == true)
+				{
+					// Hold the messages for AutoFlushDelay: the rest of the burst comes, and they share packets
+					if (m_configuration.m_autoFlushDelay > 0 && m_flushPendingSince == 0)
+						m_flushPendingSince = now;
+					if (m_configuration.m_autoFlushDelay <= 0 || now - m_flushPendingSince >= m_configuration.m_autoFlushDelay)
+					{
+						m_executeFlushSendQueue = true;
+						m_needFlushSendQueue = false; // a race condition to this variable will simply result in a single superfluous call to FlushSendQueue()
+						m_flushPendingSince = 0;
+					}
 				}
 
 				// do connection heartbeats
@@ -668,7 +684,9 @@ namespace Lidgren.Network
 		/// </summary>
 		public void FlushSendQueue()
 		{
-			m_executeFlushSendQueue = true;
+			// The network thread sends on its next heartbeat. (It clears m_executeFlushSendQueue at the end of each
+			// heartbeat, so a flag set here alone could be lost.)
+			m_flushRequested = true;
 		}
 
 		internal void HandleIncomingDiscoveryRequest(double now, NetEndPoint senderEndPoint, int ptr, int payloadByteLength)
