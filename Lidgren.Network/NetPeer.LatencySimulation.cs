@@ -113,25 +113,24 @@ namespace Lidgren.Network
 
 			double now = NetTime.Now;
 
+			// Keep the send order of the packets that are due, as a real link does. The old swap with the last
+			// entry sent a burst in mixed order: each early ack then caused hole resends (with no loss, about a
+			// third of all messages sent again).
+			var kept = 0;
 			for (var i = 0; i < m_delayedPackets.Count; i++)
 			{
 				var p = m_delayedPackets[i];
 				if (now < p.DelayedUntil)
+				{
+					m_delayedPackets[kept++] = p;
 					continue;
+				}
+
 				ActuallySendPacket(p.Data, p.Length, p.Target, out _);
-
-				// Swap packet with last entry in list.
-				// This does not preserve order (we don't care) but is O(1).
-				var replaceIdx = m_delayedPackets.Count - 1;
-				var replacement = m_delayedPackets[replaceIdx];
-				m_delayedPackets[i] = replacement;
-				m_delayedPackets.RemoveAt(replaceIdx);
-
 				Recycle(p.Data);
-
-				// Make sure to decrement i so we re-process the element we just swapped in.
-				i -= 1;
 			}
+
+			m_delayedPackets.RemoveRange(kept, m_delayedPackets.Count - kept);
 		}
 
 		private void FlushDelayedPackets()
