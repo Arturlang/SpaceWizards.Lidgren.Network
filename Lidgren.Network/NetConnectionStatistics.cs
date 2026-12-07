@@ -148,6 +148,18 @@ namespace Lidgren.Network
 		}
 
 		/// <summary>
+		/// Messages queued to send that wait for room in their channel's window (any thread; a rough count)
+		/// </summary>
+		public int QueuedMessages
+		{
+			get
+			{
+				CalculateUnsentAndStoredMessages(out var numUnsent, out _);
+				return numUnsent;
+			}
+		}
+
+		/// <summary>
 		/// Calculates the number of unsent and stored messages for this connection
 		/// </summary>
 		private void CalculateUnsentAndStoredMessages(out int numUnsent, out int numStored)
