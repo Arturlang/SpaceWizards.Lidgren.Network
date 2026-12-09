@@ -36,6 +36,11 @@ namespace Lidgren.Network
 	{
 		private readonly List<DelayedPacket> m_delayedPackets = new List<DelayedPacket>();
 		private readonly MWCRandom m_latencyRandom = new MWCRandom();
+		private double m_linkFreeAt;
+		private long m_linkDropped;
+
+		/// <summary>Packets dropped by the simulated bandwidth queue (<see cref="NetPeerConfiguration.SimulatedBandwidth"/>)</summary>
+		public long SimulatedBandwidthDropped => m_linkDropped;
 
 		private record struct DelayedPacket
 		{
@@ -68,12 +73,30 @@ namespace Lidgren.Network
 				}
 			}
 
+			// simulate a slow uplink: a queue drained at the bandwidth, dropped when full
+			double linkDelay = 0;
+			float bw = m_configuration.m_bandwidth;
+			if (bw > 0.0f)
+			{
+				double now = NetTime.Now;
+				if (m_linkFreeAt < now)
+					m_linkFreeAt = now;
+				if (m_linkFreeAt - now > m_configuration.m_bandwidthQueue)
+				{
+					m_linkDropped++;
+					return;
+				}
+
+				m_linkFreeAt += (numBytes + 28) / (double)bw;
+				linkDelay = m_linkFreeAt - now;
+			}
+
 			m_statistics.PacketSent(numBytes, numMessages);
 
 			// simulate latency
 			float m = m_configuration.m_minimumOneWayLatency;
 			float r = m_configuration.m_randomOneWayLatency;
-			if (m == 0.0f && r == 0.0f)
+			if (m == 0.0f && r == 0.0f && bw <= 0.0f)
 			{
 				// no latency simulation
 				// LogVerbose("Sending packet " + numBytes + " bytes");
@@ -92,7 +115,7 @@ namespace Lidgren.Network
 
 			for (int i = 0; i < num; i++)
 			{
-				float delay = m + (m_latencyRandom.NextSingle() * r);
+				double delay = linkDelay + m + (m_latencyRandom.NextSingle() * r);
 
 				// Enqueue delayed packet
 				var storage = GetStorage(numBytes);

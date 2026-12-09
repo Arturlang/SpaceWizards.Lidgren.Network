@@ -95,6 +95,8 @@ namespace Lidgren.Network
 		internal float m_duplicates;
 		internal float m_minimumOneWayLatency;
 		internal float m_randomOneWayLatency;
+		internal float m_bandwidth;
+		internal float m_bandwidthQueue = 0.25f;
 
 		// MTU
 		internal int m_maximumTransmissionUnit;
@@ -733,6 +735,24 @@ namespace Lidgren.Network
 		{
 			get { return m_randomOneWayLatency; }
 			set { m_randomOneWayLatency = value; }
+		}
+
+		/// <summary>
+		/// Simulated bandwidth of the peer's outgoing link (all connections together) in bytes per second; 0: none.
+		/// Packets wait in a queue as at a slow uplink; one that would wait longer than
+		/// <see cref="SimulatedBandwidthQueue"/> seconds is dropped.
+		/// </summary>
+		public float SimulatedBandwidth
+		{
+			get { return m_bandwidth; }
+			set { m_bandwidth = value; }
+		}
+
+		/// <summary>Seconds of the simulated bandwidth queue before packets are dropped</summary>
+		public float SimulatedBandwidthQueue
+		{
+			get { return m_bandwidthQueue; }
+			set { m_bandwidthQueue = value; }
 		}
 
 		/// <summary>
